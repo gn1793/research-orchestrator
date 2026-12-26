@@ -1,0 +1,106 @@
+% XeLaTeX. Working layout example only. Replace the graph, labels and legend together.
+% Adapted from the supplied template. Visual reference: github.com/KumiXH/drawing-neural-network-architectures
+\documentclass[tikz,border=3mm]{standalone}
+\usepackage{fontspec,amsmath,unicode-math}
+\setmathfont{latinmodern-math.otf}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\setsansfont[BoldFont=lmsans10-bold.otf,ItalicFont=lmsans10-oblique.otf]{lmsans10-regular.otf}
+% For localized labels select a sans font covering the entire target alphabet.
+\definecolor{ink}{HTML}{152C42}
+\definecolor{slate}{HTML}{49617B}
+\definecolor{blue}{HTML}{216389}
+\definecolor{mint}{HTML}{087454}
+\definecolor{purple}{HTML}{75409F}
+\definecolor{amber}{HTML}{AD570C}
+\definecolor{train}{HTML}{A23F25}
+
+% Widths are minimums. Add explicit line breaks for long names.
+\tikzset{
+  block/.style={draw=slate!70,fill=slate!5,line width=.62pt,rounded corners=1.1mm,
+    minimum width=36mm,minimum height=9mm,inner sep=1.2mm,align=center},
+  projection/.style={block,draw=blue,fill=blue!9},
+  focus/.style={block,draw=amber,fill=orange!12},
+  activation/.style={block,draw=amber!85,fill=yellow!18},
+  side/.style={block,minimum width=25mm},
+  context/.style={side,draw=mint,fill=mint!6},
+  auxiliary/.style={side,draw=train,fill=train!5},
+  merge/.style={circle,draw=slate,line width=.62pt,fill=slate!5,inner sep=0pt,minimum size=6.5mm},
+  flow/.style={-{Stealth[length=1.8mm,width=1.35mm]},draw=ink,line width=.75pt,rounded corners=.8mm},
+  condition/.style={flow,draw=mint},
+  residual/.style={flow,draw=purple},
+  training/.style={dash pattern=on 1.4pt off 1.5pt},
+  traininghead/.style={flow,draw=train,training},
+  note/.style={font=\sffamily\fontsize{8.7}{10.5}\selectfont,text=slate,align=center,inner sep=.7mm},
+  heading/.style={anchor=west,font=\sffamily\bfseries\fontsize{11}{13}\selectfont,inner sep=0pt}
+}
+\newif\ifShowTraining
+\ShowTrainingtrue % Set false for the inference-only variant of this example.
+
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\fontsize{9.5}{11.5}\selectfont,text=ink,node distance=11mm]
+% A. Keep one node ID per call site. Use an explicit junction for fan-out.
+\node[block] (input) {Input features $X$};
+\node[projection,below=of input] (project) {Linear \quad $F \to D$};
+\node[focus,below=of project] (core) {\textbf{M1} \enspace Residual block\\[-1pt]
+    \small $\times\,L$ independent blocks};
+\node[context,right=12mm of project] (context) {Context $c$};
+\node[block,below=17mm of core] (pool) {Mean over $T$};
+\node[projection,below=of pool] (head) {Linear \quad $D \to K$};
+\node[block,below=of head] (logits) {Class logits $Y$};
+\coordinate (fork) at ($(core.south)!0.56!(pool.north)$);
+\draw[flow] (input) -- node[note,right] {$[B,T,F]$} (project);
+\draw[flow] (project) -- node[note,right] {$H_0\;[B,T,D]$} (core);
+\draw[condition] (context.south) -- node[note,right,text=mint] {$[B,C]$}
+    (context.south |- core.east) -- (core.east);
+\draw[flow] (core) -- node[note,left] {$H_L\;[B,T,D]$} (pool);
+\draw[flow] (pool) -- node[note,right] {$[B,D]$} (head);
+\draw[flow] (head) -- node[note,right] {$[B,K]$} (logits);
+\ifShowTraining
+  \node[auxiliary] (aux) at (context |- pool) {Linear $D \to 1$};
+  \node[auxiliary] (scores) at (context |- head) {Scores $S$};
+  \fill[ink] (fork) circle (.55mm);
+  \draw[traininghead] (fork) -- node[note,above,text=train] {Training only}
+     (aux.north |- fork) -- (aux.north);
+  \draw[traininghead] (aux) -- node[note,right,text=train] {$[B,T,1]$} (scores);
+\fi
+
+% B. Expand just one repeat. Reuse M1 in both headings and the caption.
+\node[block,anchor=west] (hidden) at ($(context.east |- input)+(31mm,0)$) {Input $H_\ell$};
+\node[block,below=9mm of hidden] (norm) {LayerNorm};
+\node[projection,below=5mm of norm] (wide) {Linear \quad $D \to 2D$};
+\node[merge,below=10mm of wide] (add) {$+$};
+\node[activation,below=5mm of add] (act) {GELU};
+\node[projection,below=5mm of act] (narrow) {Linear \quad $2D \to D$};
+\node[merge,below=10mm of narrow] (skipadd) {$+$};
+\node[block,below=5mm of skipadd] (out) {Output $H_{\ell+1}$};
+\node[context,right=12mm of hidden] (cond) {Context $c$};
+\node[context] (expand) at (cond |- wide) {Linear\\$C\to 2D$};
+\draw[flow] (hidden) -- node[note,right] {$[B,T,D]$} (norm);
+\draw[flow] (norm) -- (wide);
+\draw[flow] (wide) -- node[note,right] {$[B,T,2D]$} (add);
+\draw[condition] (cond) -- node[note,right,text=mint] {$[B,C]$} (expand);
+\draw[condition] (expand.south) |- (add.east);
+\node[note,text=mint,below=1mm] at (expand |- add) {$[B,1,2D]$\\Broadcast over $T$};
+\draw[flow] (add) -- (act);
+\draw[flow] (act) -- (narrow);
+\draw[flow] (narrow) -- node[note,right] {$[B,T,D]$} (skipadd);
+\draw[residual] (hidden.west) -- ++(-8mm,0) coordinate (bend)
+     -- node[note,sloped,above,text=purple] {Identity} (bend |- skipadd) -- (skipadd.west);
+\draw[flow] (skipadd) -- (out);
+
+% Relative panel titles, divider and legend. Remove unused connection types.
+\node[heading] at ([yshift=8mm]input.north west) {(a)\quad Prediction path};
+\node[heading] at ([yshift=8mm]hidden.north west) {(b)\quad \textcolor{amber}{M1} \enspace Residual block};
+\node[fit=(current bounding box),inner sep=0pt] (panels) {};
+\coordinate (midline) at ($(context.east)!0.5!(bend)$);
+\draw[slate!35] (midline |- panels.north) -- (midline |- panels.south);
+\coordinate (leg) at ([yshift=-5mm]panels.south west);
+\draw[slate!35] (leg) -- (leg -| panels.east);
+\draw[flow] ([xshift=13mm,yshift=-6mm]leg) -- ++(8mm,0) node[note,right=1mm] (k1) {Main path};
+\draw[condition] ([xshift=14mm]k1.east) -- ++(8mm,0) node[note,right=1mm] (k2) {Condition};
+\draw[residual] ([xshift=14mm]k2.east) -- ++(8mm,0) node[note,right=1mm] (k3) {Residual connection};
+\ifShowTraining
+  \draw[traininghead] ([xshift=14mm]k3.east) -- ++(8mm,0) node[note,right=1mm] {Training only};
+\fi
+\end{tikzpicture}
+\end{document}

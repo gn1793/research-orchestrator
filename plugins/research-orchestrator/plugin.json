@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "research-orchestrator",
+  "version": "1.4.0",
+  "description": "Review evidence, design and independently assess experiments, coordinate authorized runs, validate results and draw model architectures.",
+  "author": { "name": "gn1793" },
+  "repository": "https://github.com/gn1793/research-orchestrator",
+  "keywords": ["research", "literature-review", "benchmarks", "research-gaps", "experiment-design", "validation", "model-architecture", "visualization"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Research Orchestrator",
+        "shortDescription": "Compare studies and visualize model architectures",
+        "developerName": "gn1793",
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Help me turn my research question into a structured brief.",
+          "Audit my benchmark table against the supplied papers.",
+          "Design an experiment, have it independently reviewed and stop before execution.",
+          "Validate my completed experiment against its protocol and raw logs.",
+          "Trace my model and draw its architecture with tensor shapes."
+        ]
+      }
+    }
+  }
+}

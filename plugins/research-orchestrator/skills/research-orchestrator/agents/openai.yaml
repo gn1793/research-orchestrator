@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research Orchestrator"
+  short_description: "Compare studies, design experiments and validate results"
+  default_prompt: "Use $research-orchestrator:research-orchestrator to compare studies, check research gaps and independently review a proposed experiment."

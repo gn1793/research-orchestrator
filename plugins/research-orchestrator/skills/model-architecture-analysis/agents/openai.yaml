@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Architecture Analysis"
+  short_description: "Trace model computations and draw architecture diagrams"
+  default_prompt: "Use $research-orchestrator:model-architecture-analysis to trace this model, draw its architecture and explain the key operations."

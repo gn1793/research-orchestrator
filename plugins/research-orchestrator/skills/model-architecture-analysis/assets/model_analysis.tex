@@ -1,0 +1,61 @@
+% XeLaTeX. Replace the illustrative title, equations, caption and prose together.
+% Build architecture.tex first. Set \IncludeDiagramfalse for a text-only PDF.
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=18mm,top=16mm,bottom=18mm]{geometry}
+\usepackage{fontspec,amsmath,unicode-math,graphicx,xcolor}
+\setmathfont{latinmodern-math.otf}
+\setmainfont[BoldFont=lmsans10-bold.otf,ItalicFont=lmsans10-oblique.otf]{lmsans10-regular.otf}
+\newif\ifIncludeDiagram
+\IncludeDiagramtrue
+\newif\ifKorean
+\Koreanfalse % Switch to true for Korean prose. Check the rendered glyphs.
+\ifKorean
+  \IfFontExistsTF{Noto Sans CJK KR}{\setmainfont{Noto Sans CJK KR}}{%
+  \IfFontExistsTF{Apple SD Gothic Neo}{\setmainfont{Apple SD Gothic Neo}}{%
+  \IfFontExistsTF{Malgun Gothic}{\setmainfont{Malgun Gothic}}{%
+  \IfFontExistsTF{NanumGothic}{\setmainfont{NanumGothic}}{%
+    \PackageError{model-analysis}{No supported Korean font found}{Select an installed font or use Markdown.}}}}}
+  \XeTeXlinebreaklocale "ko"
+  \XeTeXlinebreakskip=0pt plus .1pt
+\fi
+\definecolor{ink}{HTML}{152C42}
+\definecolor{muted}{HTML}{49617B}
+\definecolor{accent}{HTML}{216389}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\linespread{1.16}
+\newcommand{\parthead}[1]{\par\smallskip\textbf{\color{accent}#1}\quad}
+% Use short source locators near the claim, e.g. \evidence{encoder.py, forward, lines 28--35}.
+\newcommand{\evidence}[1]{{\small\color{muted}#1}}
+\pagestyle{empty}
+
+\begin{document}
+\color{ink}
+{\Large\bfseries Context-conditioned classifier}\hfill{\small\color{muted}Illustrative model}\par
+The classifier predicts one class per sequence. A shared context vector conditions every position, while a separate training head scores individual positions.
+
+\ifIncludeDiagram
+  \par\medskip
+  {\centering\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{architecture.pdf}\par}
+  {\small\color{muted}\textbf{Figure 1.}\enspace
+  (a) Only the main path produces class logits. The dotted branch is active during training.
+  (b) M1 expands one residual block. Each repeat has independent weights.\par}
+\fi
+
+\parthead{Inputs}
+Each of the $B$ sequences has $T$ valid positions and $F$ features per position. A linear map projects each position to width $D$, giving $H_0$. Each sequence also has a context vector $c$ of width $C$.
+
+\parthead{M1 residual block}
+Let $h_{\ell,t}$ be the column vector at position $t$ in one sequence. Block $\ell$ normalizes its features, expands them to width $2D$ and adds the projected context across all positions.
+\[
+  u_{\ell,t}=W_{\ell,1}\operatorname{LN}(h_{\ell,t})+U_\ell c,\qquad
+  h_{\ell+1,t}=h_{\ell,t}+W_{\ell,2}\operatorname{GELU}(u_{\ell,t}).
+\]
+The second projection returns to width $D$ for the residual addition. The weights are shared across positions within a block. Bias terms are omitted from the notation.
+
+\parthead{Prediction and training}
+After $L$ blocks the classifier averages the $T$ positions and maps the result to $K$ class logits per sequence. A separate projection of $H_L$ produces one auxiliary score per position during training. Those scores never enter the prediction path.
+
+\parthead{Evidence and limits}
+This example is defined by the operations above. With fixed context and no positional information, reordering the positions leaves the mean unchanged. No implementation, execution or measured performance is claimed.
+\end{document}
